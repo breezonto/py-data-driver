@@ -1,0 +1,51 @@
+# Development guide
+
+## Code map
+
+| Module | Responsibility |
+| --- | --- |
+| `pdd.models` | Public result types and categorized errors |
+| `pdd.provider` | `StorageProvider` protocol |
+| `pdd.service` | Shared validation, local file handling, and provider-independent methods |
+| `pdd.config` and `pdd.factory` | Settings and provider construction |
+| `pdd.providers.google_drive` | Drive REST mapping, authorized-user token refresh, and byte transfer |
+| `pdd.cli`, `pdd.mcp_server`, `pdd.api` | Adapters for each caller |
+
+Put storage behavior behind the provider protocol and type transport results using the shared models. Create a driver with `DataDriver(provider, settings)` to inject an adapter in Python or a test. The context manager closes the provider. FastAPI owns the driver created during its lifespan. An injected FastAPI driver remains the caller's responsibility.
+
+## Provider contract
+
+| Operation | Contract |
+| --- | --- |
+| `upload` | Read a seekable binary stream from byte zero. Store original bytes, MIME type and name, plus optional compact UTF-8 JSON bytes. Return the resulting file information and metadata |
+| `list_files` | Return one `FilePage`. Use a nullable opaque continuation token and omit any internal metadata objects |
+| `describe` | Return `FileDetails` with metadata when present and `null` when absent. An empty metadata object stays `{}` |
+| `download` | Write original bytes to the supplied stream and leave it open. Return `FileInfo`. A failure can leave partial bytes in caller-owned streams |
+| `close` | Release provider connections or other resources. A stateless adapter can implement this as a no-op |
+
+Treat provider IDs and page tokens as opaque. List results advertise `has_metadata` without fetching the JSON. Common error types include invalid input, unauthorized credentials, permission denied, missing file, unsupported file, size exceeded, and provider failure. Use the existing error types so transport status mapping stays consistent.
+
+To add Dropbox, implement the protocol in `src/pdd/providers/dropbox.py`. Add its configuration and factory branch, then exercise the adapter with mocked requests and the transport tests. The adapter can choose how to store or link JSON. Preserve upload, listing, describe, download, and error semantics. No CLI, MCP, or HTTP changes are needed for a provider that implements the same contract.
+
+## Google Drive behavior
+
+- Data files are ordinary binary Drive files. Native Docs, Sheets, Slides, and shortcuts can appear in listings and expose information through describe. Binary download rejects them. Use Drive export for a native document.
+- Attached JSON is stored as a separate `.pdd-*.json` Drive file in the same folder. It inherits the folder's Drive permissions. The data file links to the JSON by ID in private `appProperties`. PDD filters the sidecars from listings. Keep both objects when moving or sharing data so the metadata remains accessible. A file from another application can be downloaded by ID where the OAuth identity has access, with `metadata: null` when PDD has no link.
+- The adapter uploads a sidecar before publishing its data file with the link. Drive has no joint transaction for those objects. If publishing fails or the caller loses the response, the sidecar can remain and a successfully committed file may still exist. Check the listing before retrying an ambiguous upload. Upload always creates a new file, even when a file with the same name already exists.
+- Files up to 5 MiB use multipart upload. Larger files use a resumable session with 8 MiB chunks and server offsets. On an interrupted chunk or a server error the adapter queries the session offset before continuing. A process restart starts a new upload.
+- CLI and MCP downloads stage bytes in a temporary file in the destination directory. A successful transfer publishes the result atomically, using a hard link with overwrite disabled or a replacement with overwrite enabled. The destination filesystem must support hard links for no-overwrite publication.
+- FastAPI parses multipart requests into upload streams and applies the configured upload limit before Drive writes. Use ingress request-size limits and HTTPS if you deploy the app beyond local manual testing. HTTP downloads spool to a local temporary file before sending a response so that a provider failure can return a structured error. Disk space must accommodate active downloads.
+
+[Drive upload protocol](https://developers.google.com/workspace/drive/api/guides/manage-uploads) · [Drive custom properties](https://developers.google.com/workspace/drive/api/guides/properties) · [Drive search syntax](https://developers.google.com/workspace/drive/api/guides/search-files)
+
+## Verification
+
+```bash
+uv sync
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv build
+```
+
+Tests use an in-memory provider for the shared service, CLI, FastAPI, and MCP tools. Google Drive tests use HTTPX's mock transport and cover multipart, metadata links, OAuth refresh, and resumable upload recovery. A subprocess test performs a real stdio MCP handshake. These tests run without Google credentials. To verify against a real account, follow the README's OAuth setup and run the upload, list, describe, and download examples with a disposable file.

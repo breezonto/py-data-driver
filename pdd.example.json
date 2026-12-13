@@ -1,0 +1,10 @@
+{
+  "provider": "google_drive",
+  "google_credentials": null,
+  "google_folder_id": null,
+  "google_shared_drive_id": null,
+  "google_timeout_seconds": 60,
+  "max_upload_bytes": 1073741824,
+  "max_metadata_bytes": 65536,
+  "mcp_stage": null
+}
