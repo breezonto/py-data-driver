@@ -53,6 +53,10 @@ def test_validation_precedes_upload(driver):
         driver.upload(io.BytesIO(b"ab"), name="../file.txt")
     with pytest.raises(InvalidInput):
         driver.list_files(page_size=101)
+    with pytest.raises(InvalidInput, match="filename search query"):
+        driver.search_files("  ")
+    with pytest.raises(InvalidInput, match="page_size"):
+        driver.search_files("abc", page_size=0)
     assert driver.list_files().items == []
 
 
@@ -82,6 +86,8 @@ def test_cli_exposes_json_and_downloads(driver, tmp_path, monkeypatch, capsys):
     metadata.write_text('{"name":"example"}')
     assert main(["upload", str(source), "--metadata", str(metadata)]) == 0
     uploaded = json.loads(capsys.readouterr().out)
+    assert main(["search", "tiny.txt", "--exact", "--page-size", "1"]) == 0
+    assert json.loads(capsys.readouterr().out)["items"][0]["id"] == uploaded["id"]
     assert main(["describe", uploaded["id"]]) == 0
     assert json.loads(capsys.readouterr().out)["metadata"] == {"name": "example"}
     target = tmp_path / "received"
@@ -95,6 +101,9 @@ def test_cli_exposes_json_and_downloads(driver, tmp_path, monkeypatch, capsys):
 def test_http_surface_and_bearer(driver):
     driver.settings = Settings(http_token="http-secret", max_upload_bytes=10)
     with TestClient(create_app(driver)) as client:
+        assert client.get("/", follow_redirects=False).status_code == 404
+        docs = client.get("/docs")
+        assert docs.status_code == 200 and "Swagger UI" in docs.text
         assert client.get("/health").json() == {"status": "ok"}
         assert client.get("/v1/files").status_code == 401
         headers = {"Authorization": "Bearer http-secret"}
@@ -107,6 +116,24 @@ def test_http_surface_and_bearer(driver):
         assert response.status_code == 201
         file_id = response.json()["id"]
         assert client.post("/v1/files", headers=headers, files={"file": file}).status_code == 201
+        results = client.get(
+            "/v1/files", params={"query": "é", "page_size": 1}, headers=headers
+        ).json()
+        assert results["items"][0]["id"] == file_id
+        assert results["next_page_token"]
+        second = client.get(
+            "/v1/files",
+            params={"query": "é", "page_size": 1, "page_token": results["next_page_token"]},
+            headers=headers,
+        ).json()
+        assert second["items"][0]["id"] != file_id
+        assert (
+            client.get("/v1/files", params={"query": "é", "exact": True}, headers=headers).json()[
+                "items"
+            ]
+            == []
+        )
+        assert client.get("/v1/files", params={"query": ""}, headers=headers).status_code == 400
         listing = client.get("/v1/files?page_size=1", headers=headers).json()
         assert listing["items"][0]["id"] == file_id
         page = client.get(
@@ -140,10 +167,18 @@ def test_mcp_tool_transfers_and_stage_boundaries(driver, tmp_path):
 
     async def run():
         names = {tool.name for tool in await mcp.list_tools()}
-        assert names == {"list_files", "describe_file", "upload_file", "download_file"}
+        assert names == {
+            "list_files",
+            "search_files",
+            "describe_file",
+            "upload_file",
+            "download_file",
+        }
         _, uploaded = await mcp.call_tool(
             "upload_file", {"path": "data.bin", "metadata_path": "details.json"}
         )
+        _, matches = await mcp.call_tool("search_files", {"query": "data"})
+        assert matches["items"][0]["id"] == uploaded["id"]
         _, details = await mcp.call_tool("describe_file", {"file_id": uploaded["id"]})
         assert details["metadata"] == {"tag": "rdf"}
         await mcp.call_tool("download_file", {"file_id": uploaded["id"], "destination": "copy.bin"})

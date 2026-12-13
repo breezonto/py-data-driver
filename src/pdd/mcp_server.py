@@ -28,7 +28,7 @@ def create_mcp(driver: DataDriver) -> FastMCP:
     server = FastMCP(
         "py-data-driver",
         instructions=(
-            "Use list_files and describe_file to find files and read their JSON metadata. "
+            "Use search_files to find files by name and describe_file to read their JSON metadata. "
             "Transfers use paths relative to the MCP server's configured staging directory."
         ),
     )
@@ -38,6 +38,13 @@ def create_mcp(driver: DataDriver) -> FastMCP:
     def list_files(page_size: int = 100, page_token: str | None = None) -> FilePage:
         """List one page of cloud files. Pass next_page_token back as page_token."""
         return driver.list_files(page_size=page_size, page_token=page_token)
+
+    @server.tool()
+    def search_files(
+        query: str, exact: bool = False, page_size: int = 100, page_token: str | None = None
+    ) -> FilePage:
+        """Find files by filename prefix. Set exact to match the complete filename."""
+        return driver.search_files(query, exact=exact, page_size=page_size, page_token=page_token)
 
     @server.tool()
     def describe_file(file_id: str) -> FileDetails:

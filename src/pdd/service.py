@@ -104,9 +104,28 @@ class DataDriver:
             return self.upload(stream, name=source.name, metadata=metadata)
 
     def list_files(self, *, page_size: int = 100, page_token: str | None = None) -> FilePage:
+        self._validate_page_size(page_size)
+        return self.provider.list_files(page_size=page_size, page_token=page_token)
+
+    def search_files(
+        self,
+        query: str,
+        *,
+        exact: bool = False,
+        page_size: int = 100,
+        page_token: str | None = None,
+    ) -> FilePage:
+        if not query.strip():
+            raise InvalidInput("A filename search query is required.")
+        self._validate_page_size(page_size)
+        return self.provider.search_files(
+            query, exact=exact, page_size=page_size, page_token=page_token
+        )
+
+    @staticmethod
+    def _validate_page_size(page_size: int) -> None:
         if not 1 <= page_size <= 100:
             raise InvalidInput("page_size must be between 1 and 100.")
-        return self.provider.list_files(page_size=page_size, page_token=page_token)
 
     def describe(self, file_id: str) -> FileDetails:
         return self.provider.describe(self._file_id(file_id))

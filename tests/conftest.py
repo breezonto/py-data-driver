@@ -28,14 +28,23 @@ class MemoryProvider:
         return info
 
     def list_files(self, *, page_size, page_token):
+        return self._page([details for details, _ in self.items.values()], page_size, page_token)
+
+    def search_files(self, query, *, exact, page_size, page_token):
+        matches = [
+            details
+            for details, _ in self.items.values()
+            if (details.name == query if exact else details.name.startswith(query))
+        ]
+        return self._page(matches, page_size, page_token)
+
+    @staticmethod
+    def _page(matches, page_size, page_token):
         start = int(page_token or 0)
         end = start + page_size
         return FilePage(
-            items=[
-                FileInfo(**details.model_dump())
-                for details, _ in list(self.items.values())[start:end]
-            ],
-            next_page_token=str(end) if end < len(self.items) else None,
+            items=[FileInfo(**details.model_dump()) for details in matches[start:end]],
+            next_page_token=str(end) if end < len(matches) else None,
         )
 
     def describe(self, file_id):

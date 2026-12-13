@@ -1,6 +1,6 @@
 # py-data-driver
 
-Upload, list, describe, and download cloud data files from Python, the command line, an MCP host, or FastAPI. The first provider is Google Drive. An optional UTF-8 JSON object can describe each file with fields such as source, format, provenance, or tags.
+Upload, list, search, describe, and download cloud data files from Python, the command line, an MCP host, or FastAPI. The first provider is Google Drive. An optional UTF-8 JSON object can describe each file with fields such as source, format, provenance, or tags.
 
 For a first upload and examples for each interface, see the [user guide](docs/user-guide.md).
 
@@ -40,6 +40,8 @@ printf '{"source":"example","format":"csv","tags":["demo"]}\n' > dataset.metadat
 
 uv run pdd upload dataset.csv --metadata dataset.metadata.json
 uv run pdd list --page-size 20
+uv run pdd search 'dataset'
+uv run pdd search 'dataset.csv' --exact
 uv run pdd list --page-token 'NEXT_PAGE_TOKEN'
 uv run pdd describe 'FILE_ID'
 uv run pdd download 'FILE_ID' downloaded.csv
@@ -59,7 +61,7 @@ Open [Swagger UI](http://127.0.0.1:8000/docs). The server binds to loopback by d
 | --- | --- | --- |
 | GET | `/health` | Check whether the app is running |
 | POST | `/v1/files` | Upload a multipart `file` and optional `metadata_file` or `metadata` JSON text |
-| GET | `/v1/files` | List a page using optional `page_size` and `page_token` |
+| GET | `/v1/files` | List or search by filename `query`, with optional `exact`, `page_size`, and `page_token` |
 | GET | `/v1/files/{file_id}` | Read file information and attached JSON |
 | GET | `/v1/files/{file_id}/content` | Download the original bytes |
 
@@ -92,6 +94,7 @@ Create a staging directory and place any data and JSON files the agent needs ins
 | Tool | Arguments |
 | --- | --- |
 | `list_files` | Optional `page_size` and `page_token` |
+| `search_files` | Filename prefix `query`, optional `exact`, `page_size`, and `page_token` |
 | `describe_file` | `file_id` |
 | `upload_file` | Stage-relative `path` and optional stage-relative `metadata_path` |
 | `download_file` | `file_id`, stage-relative `destination`, optional `overwrite` |

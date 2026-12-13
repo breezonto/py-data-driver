@@ -79,6 +79,34 @@ def test_drive_upload_list_describe_and_download():
         assert output.getvalue() == b"xyz"
 
 
+@pytest.mark.parametrize(("exact", "operator"), [(False, "contains"), (True, "=")])
+def test_drive_filename_search_escapes_query_and_keeps_scope(exact, operator):
+    def respond(request):
+        assert request.url.path == _FILES
+        params = request.url.params
+        assert params["q"] == (
+            "trashed = false and mimeType != 'application/vnd.google-apps.folder'"
+            " and not appProperties has { key='pdd_kind' and value='metadata' }"
+            " and 'parent' in parents"
+            rf" and name {operator} 'team\'s\\report'"
+        )
+        assert params["pageToken"] == "search-page"
+        assert params["pageSize"] == "5"
+        assert params["driveId"] == "shared"
+        return httpx.Response(
+            200, json={"files": [_file("match")], "nextPageToken": "more-matches"}
+        )
+
+    settings = Settings(google_folder_id="parent", google_shared_drive_id="shared")
+    with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        driver = DataDriver(GoogleDriveProvider(settings, http), settings)
+        page = driver.search_files(
+            "team's\\report", exact=exact, page_size=5, page_token="search-page"
+        )
+    assert page.items[0].id == "match"
+    assert page.next_page_token == "more-matches"
+
+
 def test_drive_resumable_probes_server_offset_after_failure(monkeypatch):
     monkeypatch.setattr("pdd.providers.google_drive._MULTIPART_LIMIT", 4)
     monkeypatch.setattr("pdd.providers.google_drive._CHUNK", 4)

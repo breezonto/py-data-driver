@@ -36,6 +36,8 @@ printf '{"source":"demo","rows":1,"tags":["example"]}\n' > dataset.metadata.json
 
 uv run pdd upload dataset.csv --metadata dataset.metadata.json
 uv run pdd list --page-size 20
+uv run pdd search 'data'
+uv run pdd search 'dataset.csv' --exact
 ```
 
 Copy the value of `id` from the upload response into `FILE_ID` and run:
@@ -49,15 +51,18 @@ cmp dataset.csv downloaded.csv
 
 `describe` returns the file information and the attached JSON under `metadata`. `download` writes the original bytes to the destination and leaves the JSON available through `describe`. Omit `--metadata` to upload the file alone. Use `--overwrite` on a download only when you want to replace the destination. If a listing returns `next_page_token`, get the next page with `uv run pdd list --page-token 'TOKEN'`.
 
+Filename search uses a prefix by default. Use `--exact` for the complete filename, including its extension. Search uses the same Drive and folder settings as listing. When a search returns `next_page_token`, repeat the search with the same query and options and pass that token as `--page-token`. [Drive search matching rules](https://developers.google.com/workspace/drive/api/guides/ref-search-terms)
+
 ## 3. Call it over HTTP
 
-In a terminal with the Google credentials configured, run `uv run pdd serve`. Open [Swagger UI](http://127.0.0.1:8000/docs) to try the endpoints in your browser. Opening the server root at `http://127.0.0.1:8000/` also takes you to Swagger UI. You can use these calls from a second terminal:
+In a terminal with the Google credentials configured, run `uv run pdd serve`. Open [Swagger UI](http://127.0.0.1:8000/docs) to try the endpoints in your browser. You can use these calls from a second terminal:
 
 ```bash
 BASE_URL='http://127.0.0.1:8000'
 curl -fsS -F 'file=@dataset.csv' -F 'metadata_file=@dataset.metadata.json' \
   "$BASE_URL/v1/files"
 curl -fsS "$BASE_URL/v1/files?page_size=20"
+curl -fsS -G "$BASE_URL/v1/files" --data-urlencode 'query=data'
 
 FILE_ID='paste-the-id-here'
 curl -fsS "$BASE_URL/v1/files/$FILE_ID"
@@ -90,6 +95,7 @@ The MCP host starts the process. Use these tool names and argument objects when 
 | Tool | Example arguments |
 | --- | --- |
 | `list_files` | `{"page_size": 20}` |
+| `search_files` | `{"query": "dataset.csv", "exact": true}` |
 | `upload_file` | `{"path": "dataset.csv", "metadata_path": "dataset.metadata.json"}` |
 | `describe_file` | `{"file_id": "FILE_ID"}` |
 | `download_file` | `{"file_id": "FILE_ID", "destination": "downloaded-mcp.csv"}` |
@@ -107,6 +113,8 @@ from pdd import create_driver
 
 with create_driver() as driver:
     uploaded = driver.upload_path(Path("dataset.csv"), Path("dataset.metadata.json"))
+    matches = driver.search_files("dataset")
+    print([file.name for file in matches.items])
     details = driver.describe(uploaded.id)
     print(details.id, details.metadata)
     driver.download_path(details.id, Path("downloaded-python.csv"))

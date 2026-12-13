@@ -20,6 +20,12 @@ class StorageProvider(Protocol):
         """List data files. Exclude provider-specific metadata objects."""
         ...
 
+    def search_files(
+        self, query: str, *, exact: bool, page_size: int, page_token: str | None
+    ) -> FilePage:
+        """Search filenames by prefix or exact name within the list scope."""
+        ...
+
     def describe(self, file_id: str) -> FileDetails:
         """Return file information and its optional user metadata."""
         ...

@@ -19,13 +19,14 @@ Put storage behavior behind the provider protocol and type transport results usi
 | --- | --- |
 | `upload` | Read a seekable binary stream from byte zero. Store original bytes, MIME type and name, plus optional compact UTF-8 JSON bytes. Return the resulting file information and metadata |
 | `list_files` | Return one `FilePage`. Use a nullable opaque continuation token and omit any internal metadata objects |
+| `search_files` | Return one `FilePage` for the filename prefix or complete filename. Apply the same scope and exclusions as `list_files` |
 | `describe` | Return `FileDetails` with metadata when present and `null` when absent. An empty metadata object stays `{}` |
 | `download` | Write original bytes to the supplied stream and leave it open. Return `FileInfo`. A failure can leave partial bytes in caller-owned streams |
 | `close` | Release provider connections or other resources. A stateless adapter can implement this as a no-op |
 
 Treat provider IDs and page tokens as opaque. List results advertise `has_metadata` without fetching the JSON. Common error types include invalid input, unauthorized credentials, permission denied, missing file, unsupported file, size exceeded, and provider failure. Use the existing error types so transport status mapping stays consistent.
 
-To add Dropbox, implement the protocol in `src/pdd/providers/dropbox.py`. Add its configuration and factory branch, then exercise the adapter with mocked requests and the transport tests. The adapter can choose how to store or link JSON. Preserve upload, listing, describe, download, and error semantics. No CLI, MCP, or HTTP changes are needed for a provider that implements the same contract.
+To add Dropbox, implement the protocol in `src/pdd/providers/dropbox.py`. Add its configuration and factory branch, then exercise the adapter with mocked requests and the transport tests. The adapter can choose how to store or link JSON. Preserve upload, listing, search, describe, download, and error semantics. No CLI, MCP, or HTTP changes are needed for a provider that implements the same contract.
 
 ## Google Drive behavior
 

@@ -21,6 +21,11 @@ def _parser() -> argparse.ArgumentParser:
     listing = commands.add_parser("list", help="List a page of files.")
     listing.add_argument("--page-size", type=int, default=100)
     listing.add_argument("--page-token")
+    search = commands.add_parser("search", help="Find files by filename prefix or exact name.")
+    search.add_argument("query")
+    search.add_argument("--exact", action="store_true", help="Match the complete filename.")
+    search.add_argument("--page-size", type=int, default=100)
+    search.add_argument("--page-token")
     describe = commands.add_parser("describe", help="Show file information and JSON metadata.")
     describe.add_argument("id")
     download = commands.add_parser("download", help="Download a file to a local path.")
@@ -59,6 +64,13 @@ def main(argv: list[str] | None = None) -> int:
                     result = driver.upload_path(args.file, args.metadata)
                 case "list":
                     result = driver.list_files(page_size=args.page_size, page_token=args.page_token)
+                case "search":
+                    result = driver.search_files(
+                        args.query,
+                        exact=args.exact,
+                        page_size=args.page_size,
+                        page_token=args.page_token,
+                    )
                 case "describe":
                     result = driver.describe(args.id)
                 case "download":
