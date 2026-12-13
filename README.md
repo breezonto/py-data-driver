@@ -2,6 +2,8 @@
 
 Upload, list, describe, and download cloud data files from Python, the command line, an MCP host, or FastAPI. The first provider is Google Drive. An optional UTF-8 JSON object can describe each file with fields such as source, format, provenance, or tags.
 
+For a first upload and examples for each interface, see the [user guide](docs/user-guide.md).
+
 ## Quick start
 
 Install Python 3.11+ and [uv](https://docs.astral.sh/uv/), then run these commands from this project directory.
