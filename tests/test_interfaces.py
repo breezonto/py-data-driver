@@ -98,6 +98,33 @@ def test_cli_exposes_json_and_downloads(driver, tmp_path, monkeypatch, capsys):
     assert json.loads(capsys.readouterr().err)["error"]["code"] == "conflict"
 
 
+def test_list_folders_and_browse_by_id(driver, monkeypatch, capsys):
+    child = driver.upload(io.BytesIO(b"contents"), name="sample.ttl")
+    folder = driver.upload(io.BytesIO(b""), name="KG")
+    driver.provider.items[folder.id][0].is_folder = True
+    driver.provider.parents[child.id] = folder.id
+    monkeypatch.setattr("pdd.cli.create_driver", lambda settings: driver)
+
+    assert main(["ls"]) == 0
+    listing = json.loads(capsys.readouterr().out)
+    assert [item["id"] for item in listing["items"]] == [folder.id]
+    assert listing["items"][0]["is_folder"] is True
+    assert main(["ls", folder.id]) == 0
+    assert json.loads(capsys.readouterr().out)["items"][0]["id"] == child.id
+
+    with TestClient(create_app(driver)) as client:
+        listing = client.get("/v1/files", params={"folder_id": folder.id}).json()
+        assert [item["id"] for item in listing["items"]] == [child.id]
+        matches = client.get("/v1/files", params={"folder_id": folder.id, "query": "sample"}).json()
+        assert [item["id"] for item in matches["items"]] == [child.id]
+
+    async def run():
+        _, listing = await create_mcp(driver).call_tool("list_files", {"folder_id": folder.id})
+        assert [item["id"] for item in listing["items"]] == [child.id]
+
+    asyncio.run(run())
+
+
 def test_http_surface_and_bearer(driver):
     driver.settings = Settings(http_token="http-secret", max_upload_bytes=10)
     with TestClient(create_app(driver)) as client:

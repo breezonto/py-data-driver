@@ -10,6 +10,7 @@ from pdd.models import NotFound
 class MemoryProvider:
     def __init__(self):
         self.items: dict[str, tuple[FileDetails, bytes]] = {}
+        self.parents: dict[str, str] = {}
 
     def close(self):
         pass
@@ -27,14 +28,21 @@ class MemoryProvider:
         self.items[info.id] = (info, content)
         return info
 
-    def list_files(self, *, page_size, page_token):
-        return self._page([details for details, _ in self.items.values()], page_size, page_token)
+    def list_files(self, *, folder_id, page_size, page_token):
+        children = [
+            details
+            for details, _ in self.items.values()
+            if self.parents.get(details.id) == folder_id
+        ]
+        return self._page(children, page_size, page_token)
 
-    def search_files(self, query, *, exact, page_size, page_token):
+    def search_files(self, query, *, exact, folder_id, page_size, page_token):
         matches = [
             details
             for details, _ in self.items.values()
-            if (details.name == query if exact else details.name.startswith(query))
+            if not details.is_folder
+            and (folder_id is None or self.parents.get(details.id) == folder_id)
+            and (details.name == query if exact else details.name.startswith(query))
         ]
         return self._page(matches, page_size, page_token)
 

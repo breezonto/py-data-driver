@@ -103,15 +103,20 @@ class DataDriver:
         with source.open("rb") as stream:
             return self.upload(stream, name=source.name, metadata=metadata)
 
-    def list_files(self, *, page_size: int = 100, page_token: str | None = None) -> FilePage:
+    def list_files(
+        self, *, folder_id: str | None = None, page_size: int = 100, page_token: str | None = None
+    ) -> FilePage:
         self._validate_page_size(page_size)
-        return self.provider.list_files(page_size=page_size, page_token=page_token)
+        return self.provider.list_files(
+            folder_id=folder_id, page_size=page_size, page_token=page_token
+        )
 
     def search_files(
         self,
         query: str,
         *,
         exact: bool = False,
+        folder_id: str | None = None,
         page_size: int = 100,
         page_token: str | None = None,
     ) -> FilePage:
@@ -119,7 +124,7 @@ class DataDriver:
             raise InvalidInput("A filename search query is required.")
         self._validate_page_size(page_size)
         return self.provider.search_files(
-            query, exact=exact, page_size=page_size, page_token=page_token
+            query, exact=exact, folder_id=folder_id, page_size=page_size, page_token=page_token
         )
 
     @staticmethod

@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from pdd import DataDriver, Settings
-from pdd.models import AuthRequired, ProviderError, UnsupportedFile
+from pdd.models import AuthRequired, InvalidInput, ProviderError, UnsupportedFile
 from pdd.providers.google_drive import DriveAuth, GoogleDriveProvider
 
 _UPLOAD = "/upload/drive/v3/files"
@@ -74,9 +74,33 @@ def test_drive_upload_list_describe_and_download():
         assert listing_url.params["pageToken"] == "opaque"
         assert "'parent' in parents" in listing_url.params["q"]
         assert "not appProperties has" in listing_url.params["q"]
+        assert "mimeType !=" not in listing_url.params["q"]
+        assert listing_url.params["orderBy"] == "name"
         output = io.BytesIO()
         assert driver.download("data", output).size_bytes == 3
         assert output.getvalue() == b"xyz"
+
+
+def test_drive_list_root_and_browse_folder():
+    def respond(request):
+        q = request.url.params["q"]
+        if "'root' in parents" in q:
+            file = _file("kg", name="KG", mime="application/vnd.google-apps.folder")
+            file.pop("size")
+        else:
+            assert "'kg' in parents" in q
+            file = _file("graph", name="graph.ttl")
+        assert "mimeType !=" not in q
+        return httpx.Response(200, json={"files": [file]})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        driver = DataDriver(GoogleDriveProvider(Settings(), http))
+        folder = driver.list_files().items[0]
+        assert folder.name == "KG" and folder.is_folder and folder.size_bytes is None
+        child = driver.list_files(folder_id=folder.id).items[0]
+        assert child.name == "graph.ttl" and not child.is_folder
+        with pytest.raises(InvalidInput, match="folder ID"):
+            driver.list_files(folder_id="kg?dmr=1")
 
 
 @pytest.mark.parametrize(("exact", "operator"), [(False, "contains"), (True, "=")])
@@ -85,9 +109,10 @@ def test_drive_filename_search_escapes_query_and_keeps_scope(exact, operator):
         assert request.url.path == _FILES
         params = request.url.params
         assert params["q"] == (
-            "trashed = false and mimeType != 'application/vnd.google-apps.folder'"
+            "trashed = false"
             " and not appProperties has { key='pdd_kind' and value='metadata' }"
             " and 'parent' in parents"
+            " and mimeType != 'application/vnd.google-apps.folder'"
             rf" and name {operator} 'team\'s\\report'"
         )
         assert params["pageToken"] == "search-page"

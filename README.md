@@ -18,13 +18,13 @@ uv run pytest
 
 1. Enable the Google Drive API in a Google Cloud project. Configure its OAuth consent screen and add your account as a test user if the app is in testing.
 2. Create a **Desktop app** OAuth client and download its client configuration as `credentials.json`.
-3. With the Google Cloud CLI installed, sign in and point PDD at the resulting authorized-user JSON. The default Cloud CLI path below is for macOS and Linux. If you have configured a different Cloud CLI directory, use the path printed by the login command.
+3. With the Google Cloud CLI installed, sign in and point PDD at the resulting authorized-user JSON. The command below uses a separate Cloud CLI configuration directory. If the login command prints a different credentials path, use that path.
 
 ```bash
-gcloud auth application-default login \
+CLOUDSDK_CONFIG="$HOME/.config/gcloud-pdd" gcloud auth application-default login \
   --client-id-file=credentials.json \
-  --scopes=https://www.googleapis.com/auth/drive.file
-export PDD_GOOGLE_CREDENTIALS="$HOME/.config/gcloud/application_default_credentials.json"
+  --scopes=https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/drive.file
+export PDD_GOOGLE_CREDENTIALS="$HOME/.config/gcloud-pdd/application_default_credentials.json"
 uv run pdd list
 ```
 
@@ -40,6 +40,7 @@ printf '{"source":"example","format":"csv","tags":["demo"]}\n' > dataset.metadat
 
 uv run pdd upload dataset.csv --metadata dataset.metadata.json
 uv run pdd list --page-size 20
+uv run pdd ls 'FOLDER_ID'
 uv run pdd search 'dataset'
 uv run pdd search 'dataset.csv' --exact
 uv run pdd list --page-token 'NEXT_PAGE_TOKEN'
@@ -61,7 +62,7 @@ Open [Swagger UI](http://127.0.0.1:8000/docs). The server binds to loopback by d
 | --- | --- | --- |
 | GET | `/health` | Check whether the app is running |
 | POST | `/v1/files` | Upload a multipart `file` and optional `metadata_file` or `metadata` JSON text |
-| GET | `/v1/files` | List or search by filename `query`, with optional `exact`, `page_size`, and `page_token` |
+| GET | `/v1/files` | List child files and folders, or search files by `query`. Supports `folder_id`, `exact`, `page_size`, and `page_token` |
 | GET | `/v1/files/{file_id}` | Read file information and attached JSON |
 | GET | `/v1/files/{file_id}/content` | Download the original bytes |
 
@@ -93,8 +94,8 @@ Create a staging directory and place any data and JSON files the agent needs ins
 
 | Tool | Arguments |
 | --- | --- |
-| `list_files` | Optional `page_size` and `page_token` |
-| `search_files` | Filename prefix `query`, optional `exact`, `page_size`, and `page_token` |
+| `list_files` | Optional `folder_id`, `page_size`, and `page_token` |
+| `search_files` | Filename prefix `query`, optional `exact`, `folder_id`, `page_size`, and `page_token` |
 | `describe_file` | `file_id` |
 | `upload_file` | Stage-relative `path` and optional stage-relative `metadata_path` |
 | `download_file` | `file_id`, stage-relative `destination`, optional `overwrite` |
@@ -110,7 +111,7 @@ Copy [pdd.example.json](pdd.example.json) to `pdd.json` or set the corresponding
 | `provider` | `PDD_PROVIDER` | `google_drive` |
 | `google_credentials` | `PDD_GOOGLE_CREDENTIALS` | Optional authorized-user credentials file |
 | `google_access_token` | `PDD_GOOGLE_ACCESS_TOKEN` | Optional short-lived token, preferred over the credentials file |
-| `google_folder_id` | `PDD_GOOGLE_FOLDER_ID` | Optional upload destination and list filter. Otherwise upload to My Drive root and list accessible My Drive files |
+| `google_folder_id` | `PDD_GOOGLE_FOLDER_ID` | Optional upload destination and default folder filter. Otherwise upload and list at the My Drive root and search across accessible My Drive files |
 | `google_shared_drive_id` | `PDD_GOOGLE_SHARED_DRIVE_ID` | Optional Shared Drive used when listing. Requires a folder ID, which can be the Shared Drive root ID |
 | `google_timeout_seconds` | `PDD_GOOGLE_TIMEOUT_SECONDS` | 60 per network operation |
 | `max_upload_bytes` | `PDD_MAX_UPLOAD_BYTES` | 1 GiB |

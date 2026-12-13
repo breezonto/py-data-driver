@@ -15,6 +15,7 @@ class FileInfo(BaseModel):
     size_bytes: int | None = None
     modified_at: datetime | None = None
     has_metadata: bool = False
+    is_folder: bool = False
 
 
 class FileDetails(FileInfo):

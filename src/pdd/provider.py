@@ -16,14 +16,22 @@ class StorageProvider(Protocol):
         """Create a file from a seekable stream at offset zero, with optional UTF-8 metadata."""
         ...
 
-    def list_files(self, *, page_size: int, page_token: str | None) -> FilePage:
-        """List data files. Exclude provider-specific metadata objects."""
+    def list_files(
+        self, *, folder_id: str | None, page_size: int, page_token: str | None
+    ) -> FilePage:
+        """List immediate child files and folders, hiding internal metadata objects."""
         ...
 
     def search_files(
-        self, query: str, *, exact: bool, page_size: int, page_token: str | None
+        self,
+        query: str,
+        *,
+        exact: bool,
+        folder_id: str | None,
+        page_size: int,
+        page_token: str | None,
     ) -> FilePage:
-        """Search filenames by prefix or exact name within the list scope."""
+        """Search files by name, optionally limiting matches to one parent folder."""
         ...
 
     def describe(self, file_id: str) -> FileDetails:

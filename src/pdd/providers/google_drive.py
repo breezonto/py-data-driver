@@ -34,6 +34,7 @@ _UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
 _FIELDS = "id,name,mimeType,size,modifiedTime,appProperties,trashed"
 _SIDE_CAR = "pdd_metadata"
 _KIND = "pdd_kind"
+_FOLDER_MIME = "application/vnd.google-apps.folder"
 _CHUNK = 8 * 1024**2
 _MULTIPART_LIMIT = 5 * 1024**2
 
@@ -144,6 +145,11 @@ def _query_literal(value: str) -> str:
     return f"'{escaped}'"
 
 
+def _validate_folder_id(folder_id: str) -> None:
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", folder_id):
+        raise InvalidInput("Provide a Google Drive folder ID, without the URL or query parameters.")
+
+
 class GoogleDriveProvider:
     def __init__(self, settings: Settings, client: httpx.Client | None = None):
         self.settings = settings
@@ -187,40 +193,59 @@ class GoogleDriveProvider:
                 size_bytes=item.get("size"),
                 modified_at=item.get("modifiedTime"),
                 has_metadata=_SIDE_CAR in item.get("appProperties", {}),
+                is_folder=item["mimeType"] == _FOLDER_MIME,
             )
         except (KeyError, ValidationError, TypeError) as exc:
             raise ProviderError("Google Drive returned invalid file information.") from exc
 
-    def list_files(self, *, page_size: int, page_token: str | None) -> FilePage:
-        return self._list_page(page_size=page_size, page_token=page_token)
+    def list_files(
+        self, *, folder_id: str | None, page_size: int, page_token: str | None
+    ) -> FilePage:
+        folder = folder_id if folder_id is not None else self.settings.google_folder_id or "root"
+        return self._list_page(folder_id=folder, page_size=page_size, page_token=page_token)
 
     def search_files(
-        self, query: str, *, exact: bool, page_size: int, page_token: str | None
+        self,
+        query: str,
+        *,
+        exact: bool,
+        folder_id: str | None,
+        page_size: int,
+        page_token: str | None,
     ) -> FilePage:
         operator = "=" if exact else "contains"
         return self._list_page(
+            folder_id=folder_id if folder_id is not None else self.settings.google_folder_id,
             page_size=page_size,
             page_token=page_token,
             name_filter=f"name {operator} {_query_literal(query)}",
         )
 
     def _list_page(
-        self, *, page_size: int, page_token: str | None, name_filter: str | None = None
+        self,
+        *,
+        folder_id: str | None,
+        page_size: int,
+        page_token: str | None,
+        name_filter: str | None = None,
     ) -> FilePage:
-        q = (
-            "trashed = false and mimeType != 'application/vnd.google-apps.folder'"
-            f" and not appProperties has {{ key='{_KIND}' and value='metadata' }}"
-        )
-        if folder := self.settings.google_folder_id:
-            q += f" and {_query_literal(folder)} in parents"
-        if name_filter:
-            q += f" and {name_filter}"
+        clauses = [
+            "trashed = false",
+            f"not appProperties has {{ key='{_KIND}' and value='metadata' }}",
+        ]
+        if folder_id is not None:
+            _validate_folder_id(folder_id)
+            clauses.append(f"{_query_literal(folder_id)} in parents")
         params = {
-            "q": q,
             "fields": f"nextPageToken,incompleteSearch,files({_FIELDS})",
             "pageSize": str(page_size),
             "supportsAllDrives": "true",
         }
+        if name_filter is not None:
+            clauses.extend((f"mimeType != '{_FOLDER_MIME}'", name_filter))
+        else:
+            params["orderBy"] = "name"
+        params["q"] = " and ".join(clauses)
         if page_token:
             params["pageToken"] = page_token
         if drive := self.settings.google_shared_drive_id:

@@ -18,8 +18,8 @@ Put storage behavior behind the provider protocol and type transport results usi
 | Operation | Contract |
 | --- | --- |
 | `upload` | Read a seekable binary stream from byte zero. Store original bytes, MIME type and name, plus optional compact UTF-8 JSON bytes. Return the resulting file information and metadata |
-| `list_files` | Return one `FilePage`. Use a nullable opaque continuation token and omit any internal metadata objects |
-| `search_files` | Return one `FilePage` for the filename prefix or complete filename. Apply the same scope and exclusions as `list_files` |
+| `list_files` | Return one `FilePage` of immediate child files and folders. Set `is_folder` on folders and omit internal metadata objects. Accept an optional folder ID override |
+| `search_files` | Return one `FilePage` of files matching the filename prefix or complete filename. Accept an optional folder ID filter and omit internal metadata objects |
 | `describe` | Return `FileDetails` with metadata when present and `null` when absent. An empty metadata object stays `{}` |
 | `download` | Write original bytes to the supplied stream and leave it open. Return `FileInfo`. A failure can leave partial bytes in caller-owned streams |
 | `close` | Release provider connections or other resources. A stateless adapter can implement this as a no-op |
@@ -30,7 +30,7 @@ To add Dropbox, implement the protocol in `src/pdd/providers/dropbox.py`. Add it
 
 ## Google Drive behavior
 
-- Data files are ordinary binary Drive files. Native Docs, Sheets, Slides, and shortcuts can appear in listings and expose information through describe. Binary download rejects them. Use Drive export for a native document.
+- Data files are ordinary binary Drive files. Folders, native Docs, Sheets, Slides, and shortcuts can appear in listings and expose information through describe. Use a folder ID to list its children. Use Drive export to obtain a binary copy of a native document.
 - Attached JSON is stored as a separate `.pdd-*.json` Drive file in the same folder. It inherits the folder's Drive permissions. The data file links to the JSON by ID in private `appProperties`. PDD filters the sidecars from listings. Keep both objects when moving or sharing data so the metadata remains accessible. A file from another application can be downloaded by ID where the OAuth identity has access, with `metadata: null` when PDD has no link.
 - The adapter uploads a sidecar before publishing its data file with the link. Drive has no joint transaction for those objects. If publishing fails or the caller loses the response, the sidecar can remain and a successfully committed file may still exist. Check the listing before retrying an ambiguous upload. Upload always creates a new file, even when a file with the same name already exists.
 - Files up to 5 MiB use multipart upload. Larger files use a resumable session with 8 MiB chunks and server offsets. On an interrupted chunk or a server error the adapter queries the session offset before continuing. A process restart starts a new upload.

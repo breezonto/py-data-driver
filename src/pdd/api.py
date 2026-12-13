@@ -105,6 +105,9 @@ def create_app(driver: DataDriver | None = None, *, settings: Settings | None = 
         active: Annotated[DataDriver, Depends(get_driver)],
         page_size: Annotated[int, Query(ge=1, le=100)] = 100,
         page_token: str | None = None,
+        folder_id: Annotated[
+            str | None, Query(description="Override the configured folder ID.")
+        ] = None,
         query: Annotated[str | None, Query(description="Search by filename prefix.")] = None,
         exact: Annotated[
             bool, Query(description="Match the complete filename when searching.")
@@ -112,9 +115,9 @@ def create_app(driver: DataDriver | None = None, *, settings: Settings | None = 
     ) -> FilePage:
         if query is not None:
             return active.search_files(
-                query, exact=exact, page_size=page_size, page_token=page_token
+                query, exact=exact, folder_id=folder_id, page_size=page_size, page_token=page_token
             )
-        return active.list_files(page_size=page_size, page_token=page_token)
+        return active.list_files(folder_id=folder_id, page_size=page_size, page_token=page_token)
 
     @app.get("/v1/files/{file_id}")
     def describe(file_id: str, active: Annotated[DataDriver, Depends(get_driver)]) -> FileDetails:

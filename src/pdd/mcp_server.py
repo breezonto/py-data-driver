@@ -35,16 +35,24 @@ def create_mcp(driver: DataDriver) -> FastMCP:
     stage = driver.settings.mcp_stage
 
     @server.tool()
-    def list_files(page_size: int = 100, page_token: str | None = None) -> FilePage:
-        """List one page of cloud files. Pass next_page_token back as page_token."""
-        return driver.list_files(page_size=page_size, page_token=page_token)
+    def list_files(
+        page_size: int = 100, page_token: str | None = None, folder_id: str | None = None
+    ) -> FilePage:
+        """List immediate child files and folders. Use a returned folder ID to browse into it."""
+        return driver.list_files(folder_id=folder_id, page_size=page_size, page_token=page_token)
 
     @server.tool()
     def search_files(
-        query: str, exact: bool = False, page_size: int = 100, page_token: str | None = None
+        query: str,
+        exact: bool = False,
+        page_size: int = 100,
+        page_token: str | None = None,
+        folder_id: str | None = None,
     ) -> FilePage:
         """Find files by filename prefix. Set exact to match the complete filename."""
-        return driver.search_files(query, exact=exact, page_size=page_size, page_token=page_token)
+        return driver.search_files(
+            query, exact=exact, folder_id=folder_id, page_size=page_size, page_token=page_token
+        )
 
     @server.tool()
     def describe_file(file_id: str) -> FileDetails:
