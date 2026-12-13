@@ -148,4 +148,4 @@ with create_driver() as driver:
 | An MCP transfer reports a path error | Confirm that `PDD_MCP_STAGE` exists and use a relative path inside it. |
 | The file is already on disk | Choose a new destination or intentionally enable overwrite. |
 
-See the [README configuration reference](../README.md#configuration) for folder IDs, Shared Drives, bearer tokens, size limits, and JSON configuration.
+See the [README configuration reference](../README.md#configuration) for folder IDs, Shared Drives, bearer tokens, size limits, and JSON configuration. For the design and provider contract, see [Architecture](ARCHITECTURE.md) and the [Development guide](DEVELOPMENT.md); for the feature change log, see [docs/requirements](requirements/REQ-0.md).

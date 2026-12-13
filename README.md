@@ -134,4 +134,4 @@ with create_driver() as driver:
     driver.download_path(uploaded.id, Path("downloaded.csv"))
 ```
 
-For adapters, tests, and failure semantics, see [Development guide](docs/development.md).
+For the provider contract and testing, see the [Development guide](docs/DEVELOPMENT.md); for the design and module boundaries, see [Architecture](docs/ARCHITECTURE.md); for the feature change log, see [docs/requirements](docs/requirements/REQ-0.md).
