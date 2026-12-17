@@ -229,3 +229,40 @@ def test_missing_credentials_yields_actionable_error():
     with DataDriver(GoogleDriveProvider(Settings())) as driver:
         with pytest.raises(AuthRequired, match="PDD_GOOGLE_CREDENTIALS"):
             driver.list_files()
+
+
+def test_drive_create_folder_rename_move_and_delete():
+    def respond(request):
+        method, path = request.method, request.url.path
+        if method == "POST" and path == _FILES:
+            body = json.loads(request.content)
+            assert body == {
+                "name": "KG",
+                "mimeType": "application/vnd.google-apps.folder",
+                "parents": ["parent"],
+            }
+            return httpx.Response(
+                200, json=_file("folder", name="KG", mime="application/vnd.google-apps.folder")
+            )
+        if method == "GET" and path == f"{_FILES}/file":
+            return httpx.Response(
+                200, json={**_file("file", name="sample.txt"), "parents": ["old"]}
+            )
+        if method == "PATCH" and path == f"{_FILES}/file":
+            if "addParents" in request.url.params:
+                assert request.url.params["addParents"] == "dest"
+                assert request.url.params["removeParents"] == "old"
+                return httpx.Response(200, json=_file("file", name="sample.txt"))
+            assert json.loads(request.content) == {"name": "renamed.txt"}
+            return httpx.Response(200, json=_file("file", name="renamed.txt"))
+        if method == "DELETE" and path == f"{_FILES}/file":
+            return httpx.Response(204)
+        return httpx.Response(200, json={})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        driver = DataDriver(GoogleDriveProvider(Settings(), http))
+        folder = driver.create_folder("KG", folder_id="parent")
+        assert folder.is_folder and folder.name == "KG"
+        assert driver.rename("file", "renamed.txt").name == "renamed.txt"
+        assert driver.move("file", "dest").id == "file"
+        assert driver.delete("file").id == "file"

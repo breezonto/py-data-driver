@@ -66,6 +66,7 @@ def test_settings_paths_precedence_and_secret_errors(tmp_path, monkeypatch):
     config = other / "pdd.json"
     config.write_text('{"google_credentials":"adc.json","max_upload_bytes":123}')
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("PDD_GOOGLE_CREDENTIALS", raising=False)
     monkeypatch.setenv("PDD_MCP_STAGE", "stage")
     monkeypatch.setenv("PDD_MAX_UPLOAD_BYTES", "456")
     settings = load_settings(config)
@@ -200,6 +201,10 @@ def test_mcp_tool_transfers_and_stage_boundaries(driver, tmp_path):
             "describe_file",
             "upload_file",
             "download_file",
+            "create_folder",
+            "rename",
+            "move",
+            "delete",
         }
         _, uploaded = await mcp.call_tool(
             "upload_file", {"path": "data.bin", "metadata_path": "details.json"}
@@ -213,6 +218,51 @@ def test_mcp_tool_transfers_and_stage_boundaries(driver, tmp_path):
         for path in ("../outside.bin", "outside/file.bin", str(Path.cwd() / "data.bin")):
             with pytest.raises(Exception, match="PDD_MCP_STAGE"):
                 await mcp.call_tool("upload_file", {"path": path})
+
+    asyncio.run(run())
+
+
+def test_folder_and_file_management(driver):
+    folder = driver.create_folder("KG")
+    assert folder.is_folder and folder.name == "KG"
+    child = driver.upload(io.BytesIO(b"abc"), name="sample.txt")
+    assert driver.move(child.id, folder.id).id == child.id
+    assert driver.rename(child.id, "renamed.txt").name == "renamed.txt"
+    assert [item.name for item in driver.list_files(folder_id=folder.id).items] == ["renamed.txt"]
+    assert driver.delete(child.id).id == child.id
+    assert driver.list_files(folder_id=folder.id).items == []
+
+
+def test_management_cli_http_and_mcp(driver, monkeypatch, capsys):
+    monkeypatch.setattr("pdd.cli.create_driver", lambda settings: driver)
+    assert main(["mkdir", "KG"]) == 0
+    folder = json.loads(capsys.readouterr().out)
+    child = driver.upload(io.BytesIO(b"abc"), name="sample.txt")
+    assert main(["move", child.id, folder["id"]]) == 0
+    capsys.readouterr()
+    assert main(["rename", child.id, "renamed.txt"]) == 0
+    assert json.loads(capsys.readouterr().out)["name"] == "renamed.txt"
+    assert main(["delete", child.id]) == 0
+    assert json.loads(capsys.readouterr().out)["id"] == child.id
+
+    with TestClient(create_app(driver)) as client:
+        created = client.post("/v1/folders", params={"name": "HTTP"}).json()
+        assert created["is_folder"] is True
+        uploaded = driver.upload(io.BytesIO(b"abc"), name="http.txt")
+        moved = client.post(f"/v1/files/{uploaded.id}/move", params={"folder_id": created["id"]})
+        assert moved.status_code == 200
+        assert (
+            client.patch(f"/v1/files/{uploaded.id}", params={"name": "http2.txt"}).json()["name"]
+            == "http2.txt"
+        )
+        assert client.delete(f"/v1/files/{uploaded.id}").json()["id"] == uploaded.id
+
+    async def run():
+        mcp = create_mcp(driver)
+        names = {tool.name for tool in await mcp.list_tools()}
+        assert {"create_folder", "rename", "move", "delete"} <= names
+        _, made = await mcp.call_tool("create_folder", {"name": "MCP"})
+        assert made["is_folder"] is True
 
     asyncio.run(run())
 

@@ -71,6 +71,26 @@ def create_mcp(driver: DataDriver) -> FastMCP:
         """Download a cloud file into the stage. Its parent directory must exist."""
         return driver.download_path(file_id, _stage_path(stage, destination), overwrite=overwrite)
 
+    @server.tool()
+    def create_folder(name: str, folder_id: str | None = None) -> FileDetails:
+        """Create a subfolder, optionally inside a parent folder, and return its information."""
+        return driver.create_folder(name, folder_id=folder_id)
+
+    @server.tool()
+    def rename(file_id: str, name: str) -> FileDetails:
+        """Rename a file or folder using its opaque ID."""
+        return driver.rename(file_id, name)
+
+    @server.tool()
+    def move(file_id: str, folder_id: str) -> FileDetails:
+        """Move a file or folder into another folder."""
+        return driver.move(file_id, folder_id)
+
+    @server.tool()
+    def delete(file_id: str) -> FileInfo:
+        """Permanently delete a file or folder using its opaque ID."""
+        return driver.delete(file_id)
+
     return server
 
 

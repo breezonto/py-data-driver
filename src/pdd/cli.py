@@ -36,6 +36,21 @@ def _parser() -> argparse.ArgumentParser:
     download.add_argument("id")
     download.add_argument("destination", type=Path)
     download.add_argument("--overwrite", action="store_true")
+    mkdir = commands.add_parser("mkdir", help="Create a subfolder.")
+    mkdir.add_argument("name")
+    mkdir.add_argument(
+        "folder_id", nargs="?", help="Parent folder ID; defaults to the configured folder."
+    )
+    rename = commands.add_parser("rename", help="Rename a file or folder.")
+    rename.add_argument("id")
+    rename.add_argument("name")
+    move = commands.add_parser("move", help="Move a file or folder into another folder.")
+    move.add_argument("id")
+    move.add_argument("folder_id")
+    delete = commands.add_parser(
+        "delete", aliases=["rm"], help="Permanently delete a file or folder."
+    )
+    delete.add_argument("id")
     commands.add_parser("mcp", help="Run the stdio MCP server.")
     serve = commands.add_parser("serve", help="Run the FastAPI manual test server.")
     serve.add_argument("--host", default="127.0.0.1")
@@ -86,6 +101,14 @@ def main(argv: list[str] | None = None) -> int:
                     result = driver.download_path(
                         args.id, args.destination, overwrite=args.overwrite
                     )
+                case "mkdir":
+                    result = driver.create_folder(args.name, folder_id=args.folder_id)
+                case "rename":
+                    result = driver.rename(args.id, args.name)
+                case "move":
+                    result = driver.move(args.id, args.folder_id)
+                case "delete" | "rm":
+                    result = driver.delete(args.id)
         print(result.model_dump_json())
         return 0
     except (PddError, OSError) as exc:

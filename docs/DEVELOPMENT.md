@@ -50,6 +50,10 @@ FastAPI driver remains the caller's responsibility.
 | `search_files` | Return one `FilePage` of files matching the filename prefix or complete filename. Accept an optional folder ID filter and omit internal metadata objects |
 | `describe` | Return `FileDetails` with metadata when present and `null` when absent. An empty metadata object stays `{}` |
 | `download` | Write original bytes to the supplied stream and leave it open. Return `FileInfo`. A failure can leave partial bytes in caller-owned streams |
+| `create_folder` | Create a subfolder, optionally inside a parent folder, and return its `FileDetails` (`is_folder` true, no metadata) |
+| `rename` | Rename a file or folder and return its updated `FileDetails` |
+| `move` | Move a file or folder into another folder (removing it from its current parent) and return its updated `FileDetails` |
+| `delete` | Permanently delete a file or folder and return its former `FileInfo` |
 | `close` | Release provider connections or other resources. A stateless adapter can implement this as a no-op |
 
 Treat provider IDs and page tokens as opaque. List results advertise
@@ -61,9 +65,9 @@ transport status mapping stays consistent.
 To add Dropbox, implement the protocol in `src/pdd/providers/dropbox.py`. Add
 its configuration and factory branch, then exercise the adapter with mocked
 requests and the transport tests. The adapter can choose how to store or link
-JSON. Preserve upload, listing, search, describe, download, and error
-semantics. No CLI, MCP, or HTTP changes are needed for a provider that
-implements the same contract.
+JSON. Preserve upload, listing, search, describe, download, folder creation,
+rename, move, delete, and error semantics. No CLI, MCP, or HTTP changes are
+needed for a provider that implements the same contract.
 
 ## Google Drive behavior
 
@@ -97,6 +101,12 @@ implements the same contract.
   spool to a local temporary file before sending a response so that a provider
   failure can return a structured error. Disk space must accommodate active
   downloads.
+- Folder and file management maps onto the Drive v3 REST verbs: `create_folder`
+  is `POST /files` with the folder MIME type and optional parent; `rename` is
+  `PATCH /files/{id}` with a new `name`; `move` is `PATCH /files/{id}` with
+  `addParents` plus `removeParents` for the current parent; `delete` is
+  `DELETE /files/{id}` (permanent, not trash). The adapter reads `parents` so
+  `move` can remove the item from its current location.
 
 [Drive upload protocol](https://developers.google.com/workspace/drive/api/guides/manage-uploads) · [Drive custom properties](https://developers.google.com/workspace/drive/api/guides/properties) · [Drive search syntax](https://developers.google.com/workspace/drive/api/guides/search-files)
 

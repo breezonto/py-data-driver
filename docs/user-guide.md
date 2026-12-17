@@ -67,6 +67,19 @@ cmp dataset.csv downloaded.csv
 
 Filename search uses a prefix by default. Use `--exact` for the complete filename, including its extension. Search honors the configured folder or a folder passed with `--folder-id`. Without a folder filter, it searches across accessible My Drive files. When a search returns `next_page_token`, repeat the query and options and pass that token as `--page-token`. [Drive search matching rules](https://developers.google.com/workspace/drive/api/guides/ref-search-terms)
 
+### Create, rename, move, and delete
+
+```bash
+uv run pdd mkdir 'New Folder'               # create a subfolder
+uv run pdd mkdir 'New Folder' 'FOLDER_ID'   # create inside a parent folder
+uv run pdd rename 'FILE_ID' renamed.csv     # rename a file or folder
+uv run pdd move 'FILE_ID' 'FOLDER_ID'       # move into another folder
+uv run pdd delete 'FILE_ID'                 # permanently delete (alias: rm)
+```
+
+`rename`, `move`, and `delete` accept any file or folder `id`. `delete` removes
+the item permanently (not Drive's trash), so confirm before using it.
+
 ## 3. Call it over HTTP
 
 In a terminal with the Google credentials configured, run `uv run pdd serve`. Open [Swagger UI](http://127.0.0.1:8000/docs) to try the endpoints in your browser. You can use these calls from a second terminal:

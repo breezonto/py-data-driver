@@ -14,7 +14,7 @@ from starlette.background import BackgroundTask
 
 from .config import Settings
 from .factory import create_driver
-from .models import FileDetails, FilePage, InvalidInput, PddError
+from .models import FileDetails, FileInfo, FilePage, InvalidInput, PddError
 from .service import DataDriver, parse_metadata
 
 _ERROR_STATUSES = {
@@ -146,6 +146,36 @@ def create_app(driver: DataDriver | None = None, *, settings: Settings | None = 
         except BaseException:
             stream.close()
             raise
+
+    @app.post("/v1/folders", status_code=201)
+    def create_folder(
+        active: Annotated[DataDriver, Depends(get_driver)],
+        name: Annotated[str, Query()],
+        folder_id: Annotated[
+            str | None, Query(description="Parent folder ID; defaults to the configured folder.")
+        ] = None,
+    ) -> FileDetails:
+        return active.create_folder(name, folder_id=folder_id)
+
+    @app.patch("/v1/files/{file_id}")
+    def rename(
+        file_id: str,
+        active: Annotated[DataDriver, Depends(get_driver)],
+        name: Annotated[str, Query()],
+    ) -> FileDetails:
+        return active.rename(file_id, name)
+
+    @app.post("/v1/files/{file_id}/move")
+    def move(
+        file_id: str,
+        active: Annotated[DataDriver, Depends(get_driver)],
+        folder_id: Annotated[str, Query()],
+    ) -> FileDetails:
+        return active.move(file_id, folder_id)
+
+    @app.delete("/v1/files/{file_id}")
+    def delete(file_id: str, active: Annotated[DataDriver, Depends(get_driver)]) -> FileInfo:
+        return active.delete(file_id)
 
     return app
 

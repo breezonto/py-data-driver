@@ -5,7 +5,8 @@
 py-data-driver is a **provider-neutral** SDK for cloud data files. It uploads,
 lists, searches, describes, and downloads files, and it exposes the exact same
 operations from four callers — Python, the command line (`pdd`), an MCP host
-(`pdd-mcp`), and FastAPI (`pdd serve`). The first storage adapter is Google
+(`pdd-mcp`), and FastAPI (`pdd serve`). It also creates folders and renames,
+moves, or deletes files and folders. The first storage adapter is Google
 Drive. An optional UTF-8 JSON object can describe each file with fields such as
 source, format, provenance, or tags.
 
@@ -73,13 +74,15 @@ Python, Pydantic/JSON for MCP, JSON responses for FastAPI).
 - `DataDriver(provider, settings)` — owns the provider, closes it on context
   exit, and adds validation and local file handling that no adapter should
   repeat.
-- Validation: filename sanitization (no path/control characters), upload size
+- Validation: name sanitization (no path/control characters), upload size
   cap, `page_size` bounds, non-empty search query, non-empty file ID.
 - Metadata: `parse_metadata` / `metadata_bytes` validate and canonicalize the
   UTF-8 JSON object (rejects non-dict, non-JSON numbers, invalid Unicode, and
   oversized payloads).
 - Local files: `upload_path` / `download_path` read/write paths and publish
   downloads atomically (temporary file + hard link, or replace on overwrite).
+- Folder/file management: `create_folder`, `rename`, `move`, and `delete`
+  validate their names and IDs, then delegate to the provider.
 
 ### `pdd.config` — settings
 
@@ -101,11 +104,12 @@ Python, Pydantic/JSON for MCP, JSON responses for FastAPI).
 - `DriveAuth` — an `httpx.Auth` that reuses an explicit access token or
   refreshes a gcloud `authorized_user` credential against the fixed Google
   token endpoint, caching the token with a 60-second safety margin.
-- `GoogleDriveProvider` — maps the five operations onto the Drive v3 REST API,
+- `GoogleDriveProvider` — maps the operations onto the Drive v3 REST API,
   filters the metadata sidecars from listings, and translates HTTP statuses into
   the shared error taxonomy. Files ≤ 5 MiB use multipart upload; larger files
   use a resumable session with 8 MiB chunks and server-offset probing after
-  failures.
+  failures. `create_folder` / `rename` / `move` / `delete` map onto
+  `POST /files`, `PATCH /files/{id}`, and `DELETE /files/{id}`.
 
 ### `pdd.cli`, `pdd.mcp_server`, `pdd.api` — the four transports
 

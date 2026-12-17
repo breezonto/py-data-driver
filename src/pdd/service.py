@@ -67,13 +67,7 @@ class DataDriver:
         metadata: Metadata | None = None,
         mime_type: str | None = None,
     ) -> FileDetails:
-        if (
-            not name.strip()
-            or name in {".", ".."}
-            or any(char in name for char in ("/", "\\"))
-            or any(ord(char) < 32 or ord(char) == 127 for char in name)
-        ):
-            raise InvalidInput("Provide a plain filename with no path or control characters.")
+        self._validate_name(name)
         source.seek(0, os.SEEK_END)
         if source.tell() > self.settings.max_upload_bytes:
             raise TooLarge(f"File exceeds {self.settings.max_upload_bytes} bytes.")
@@ -165,3 +159,29 @@ class DataDriver:
         if not file_id.strip():
             raise InvalidInput("A file ID is required.")
         return file_id
+
+    @staticmethod
+    def _validate_name(name: str) -> None:
+        if (
+            not name.strip()
+            or name in {".", ".."}
+            or any(char in name for char in ("/", "\\"))
+            or any(ord(char) < 32 or ord(char) == 127 for char in name)
+        ):
+            raise InvalidInput("Provide a plain name with no path or control characters.")
+
+    def create_folder(self, name: str, *, folder_id: str | None = None) -> FileDetails:
+        self._validate_name(name)
+        if folder_id is not None:
+            self._file_id(folder_id)
+        return self.provider.create_folder(name, folder_id=folder_id)
+
+    def rename(self, file_id: str, name: str) -> FileDetails:
+        self._validate_name(name)
+        return self.provider.rename(self._file_id(file_id), name)
+
+    def move(self, file_id: str, folder_id: str) -> FileDetails:
+        return self.provider.move(self._file_id(file_id), self._file_id(folder_id))
+
+    def delete(self, file_id: str) -> FileInfo:
+        return self.provider.delete(self._file_id(file_id))

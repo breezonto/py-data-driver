@@ -31,7 +31,7 @@ from ..service import parse_metadata
 
 _API = "https://www.googleapis.com/drive/v3/files"
 _UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
-_FIELDS = "id,name,mimeType,size,modifiedTime,appProperties,trashed"
+_FIELDS = "id,name,mimeType,size,modifiedTime,appProperties,trashed,parents"
 _SIDE_CAR = "pdd_metadata"
 _KIND = "pdd_kind"
 _FOLDER_MIME = "application/vnd.google-apps.folder"
@@ -296,6 +296,45 @@ class GoogleDriveProvider:
                 "Download requires a binary Drive file. Export native Google files in Drive."
             )
         self._read_media(file_id, target)
+        return info
+
+    def create_folder(self, name: str, *, folder_id: str | None) -> FileDetails:
+        body: dict[str, object] = {"name": name, "mimeType": _FOLDER_MIME}
+        if folder_id is not None:
+            _validate_folder_id(folder_id)
+            body["parents"] = [folder_id]
+        params = {"fields": _FIELDS, "supportsAllDrives": "true"}
+        item = _json_object(self._request("POST", _API, params=params, json=body))
+        return FileDetails(**self._info(item).model_dump())
+
+    def rename(self, file_id: str, name: str) -> FileDetails:
+        self._get_file(file_id)
+        item = _json_object(
+            self._request(
+                "PATCH",
+                _file_url(file_id),
+                params={"fields": _FIELDS, "supportsAllDrives": "true"},
+                json={"name": name},
+            )
+        )
+        return FileDetails(**self._info(item).model_dump())
+
+    def move(self, file_id: str, folder_id: str) -> FileDetails:
+        _validate_folder_id(folder_id)
+        current = self._get_file(file_id)
+        params: dict[str, str] = {
+            "fields": _FIELDS,
+            "supportsAllDrives": "true",
+            "addParents": folder_id,
+        }
+        if parents := current.get("parents"):
+            params["removeParents"] = ",".join(parents)
+        item = _json_object(self._request("PATCH", _file_url(file_id), params=params, json={}))
+        return FileDetails(**self._info(item).model_dump())
+
+    def delete(self, file_id: str) -> FileInfo:
+        info = self._info(self._get_file(file_id))
+        self._request("DELETE", _file_url(file_id), params={"supportsAllDrives": "true"})
         return info
 
     def upload(

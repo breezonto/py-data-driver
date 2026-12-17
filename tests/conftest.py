@@ -65,6 +65,35 @@ class MemoryProvider:
         target.write(self.items[file_id][1])
         return FileInfo(**info.model_dump())
 
+    def create_folder(self, name, *, folder_id):
+        info = FileDetails(
+            id=str(len(self.items) + 1),
+            name=name,
+            mime_type="application/vnd.google-apps.folder",
+            has_metadata=False,
+            is_folder=True,
+        )
+        self.items[info.id] = (info, b"")
+        if folder_id is not None:
+            self.parents[info.id] = folder_id
+        return info
+
+    def rename(self, file_id, name):
+        info, content = self.items[file_id]
+        updated = info.model_copy(update={"name": name})
+        self.items[file_id] = (updated, content)
+        return updated
+
+    def move(self, file_id, folder_id):
+        info, _ = self.items[file_id]
+        self.parents[file_id] = folder_id
+        return info
+
+    def delete(self, file_id):
+        info, _ = self.items.pop(file_id)
+        self.parents.pop(file_id, None)
+        return FileInfo(**info.model_dump())
+
 
 @pytest.fixture
 def driver(tmp_path):

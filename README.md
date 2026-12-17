@@ -1,6 +1,6 @@
 # py-data-driver
 
-Upload, list, search, describe, and download cloud data files from Python, the command line, an MCP host, or FastAPI. The first provider is Google Drive. An optional UTF-8 JSON object can describe each file with fields such as source, format, provenance, or tags.
+Upload, list, search, describe, and download cloud data files from Python, the command line, an MCP host, or FastAPI. Create folders, and rename, move, or delete files and folders. The first provider is Google Drive. An optional UTF-8 JSON object can describe each file with fields such as source, format, provenance, or tags.
 
 For a first upload and examples for each interface, see the [user guide](docs/user-guide.md).
 
@@ -46,9 +46,14 @@ uv run pdd search 'dataset.csv' --exact
 uv run pdd list --page-token 'NEXT_PAGE_TOKEN'
 uv run pdd describe 'FILE_ID'
 uv run pdd download 'FILE_ID' downloaded.csv
+uv run pdd mkdir 'New Folder'
+uv run pdd mkdir 'New Folder' 'PARENT_FOLDER_ID'
+uv run pdd rename 'FILE_ID' renamed.csv
+uv run pdd move 'FILE_ID' 'FOLDER_ID'
+uv run pdd delete 'FILE_ID'  # alias: rm
 ```
 
-Use the `id` returned by upload or list. A download refuses to overwrite an existing destination unless you pass `--overwrite`. Successful commands return JSON on stdout. Operation errors return JSON on stderr and exit with status 1.
+Use the `id` returned by upload or list. A download refuses to overwrite an existing destination unless you pass `--overwrite`. `rename`, `move`, and `delete` work on both files and folders; `delete` permanently removes the item. Successful commands return JSON on stdout. Operation errors return JSON on stderr and exit with status 1.
 
 ## FastAPI
 
@@ -65,6 +70,10 @@ Open [Swagger UI](http://127.0.0.1:8000/docs). The server binds to loopback by d
 | GET | `/v1/files` | List child files and folders, or search files by `query`. Supports `folder_id`, `exact`, `page_size`, and `page_token` |
 | GET | `/v1/files/{file_id}` | Read file information and attached JSON |
 | GET | `/v1/files/{file_id}/content` | Download the original bytes |
+| POST | `/v1/folders` | Create a subfolder (`name`, optional `folder_id`) |
+| PATCH | `/v1/files/{file_id}` | Rename a file or folder (`name`) |
+| POST | `/v1/files/{file_id}/move` | Move a file or folder into another folder (`folder_id`) |
+| DELETE | `/v1/files/{file_id}` | Permanently delete a file or folder |
 
 ```bash
 curl -fsS -F 'file=@dataset.csv' -F 'metadata_file=@dataset.metadata.json' \
@@ -99,6 +108,10 @@ Create a staging directory and place any data and JSON files the agent needs ins
 | `describe_file` | `file_id` |
 | `upload_file` | Stage-relative `path` and optional stage-relative `metadata_path` |
 | `download_file` | `file_id`, stage-relative `destination`, optional `overwrite` |
+| `create_folder` | `name`, optional `folder_id` |
+| `rename` | `file_id`, `name` |
+| `move` | `file_id`, `folder_id` |
+| `delete` | `file_id` |
 
 Keep the stage limited to files you want the agent to read or write. The MCP server rejects absolute paths and paths or symlinks that resolve outside the stage. Downloads require an existing destination directory.
 
@@ -130,8 +143,11 @@ from pdd import create_driver
 
 with create_driver() as driver:
     uploaded = driver.upload_path(Path("dataset.csv"), Path("dataset.metadata.json"))
-    print(driver.describe(uploaded.id).metadata)
+    folder = driver.create_folder("Processed")
+    driver.move(uploaded.id, folder.id)
+    print(driver.describe(driver.rename(uploaded.id, "renamed.csv").id).metadata)
     driver.download_path(uploaded.id, Path("downloaded.csv"))
+    driver.delete(folder.id)
 ```
 
 For the provider contract and testing, see the [Development guide](docs/DEVELOPMENT.md); for the design and module boundaries, see [Architecture](docs/ARCHITECTURE.md); for the feature change log, see [docs/requirements](docs/requirements/REQ-0.md).

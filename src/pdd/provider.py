@@ -41,3 +41,19 @@ class StorageProvider(Protocol):
     def download(self, file_id: str, target: BinaryIO) -> FileInfo:
         """Write original bytes to the supplied stream. Leave the stream open."""
         ...
+
+    def create_folder(self, name: str, *, folder_id: str | None) -> FileDetails:
+        """Create a subfolder, optionally inside a parent folder, and return its information."""
+        ...
+
+    def rename(self, file_id: str, name: str) -> FileDetails:
+        """Rename a file or folder and return its updated information."""
+        ...
+
+    def move(self, file_id: str, folder_id: str) -> FileDetails:
+        """Move a file or folder into another folder and return its updated information."""
+        ...
+
+    def delete(self, file_id: str) -> FileInfo:
+        """Permanently delete a file or folder and return its former information."""
+        ...

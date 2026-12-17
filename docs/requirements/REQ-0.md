@@ -14,7 +14,8 @@
 | 4 | Attach an optional UTF-8 JSON object (metadata) to each file, and return it through describe. | ✅ |
 | 5 | Categorize failures with shared, provider-neutral error codes. | ✅ |
 | 6 | Configure the driver from a JSON file and `PDD_*` environment variables. | ✅ |
-| 7 | Docs in `docs/` plus this `requirements/` folder. | ✅ |
+| 7 | Create folders and rename, move, or delete files and folders. | ✅ |
+| 8 | Docs in `docs/` plus this `requirements/` folder. | ✅ |
 
 ## Non-functional requirements
 
@@ -47,7 +48,6 @@
 - A second storage adapter (e.g. Dropbox) to exercise the `StorageProvider`
   seam.
 - A broader set of metadata actions (e.g. update/remove attached JSON).
-- Shared-drive and folder-management conveniences beyond list-by-folder.
 
 ## Convention for `REQ-N.md`
 
